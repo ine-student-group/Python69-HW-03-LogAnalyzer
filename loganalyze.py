@@ -1,58 +1,68 @@
 def analyze_user_activity(log_file_path: str) -> dict:
-  from collections import defaultdict
-
-  action_counts = defaultdict(int)
-  user_durations = defaultdict(float)
-  session_times = []
-
-  with open(log_file_path, "r", encoding="utf-8") as f:
-    for line in f:
-      line = line.strip()
-      if not line:
-        continue
-
-      parts = line.split()
-      if len(parts) >= 4:
-        _, user_id, action, duration_str = parts[:4]
-        duration = float(duration_str)
-
-        action_counts[action] += 1
-
-    
-        user_durations[user_id] += duration
-
-        if action == "login":
-          session_times.append(duration)
+    action_counts = {}
+    user_total_duration = {}
+    login_durations = []
+    users = set()
 
   
-  most_active_user = (
-      max(user_durations, key=user_durations.get) if user_durations else None
-  )
+    with open(log_file_path, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line:
+                continue
 
-  average_session_time = (
-      sum(session_times) / len(session_times) if session_times else 0.0
-  )
+            parts = line.split()
+            if len(parts) != 4:
+                continue
 
-  return {
-      "action_counts": dict(action_counts),
-      "average_session_time": average_session_time,
-      "most_active_user": most_active_user,
-      "total_users": len(user_durations),
-  }
+            timestamp_str, user_id, action, duration_str = parts
 
+            
+            if len(timestamp_str) != 19 or timestamp_str[10] != "T":
+                continue
+            date_part, time_part = timestamp_str.split("T")
+            date_pieces = date_part.split("-")
+            time_pieces = time_part.split(":")
+            if len(date_pieces) != 3 or len(time_pieces) != 3:
+                continue
+            if not all(p.isdigit() for p in date_pieces + time_pieces):
+                continue
 
-if __name__ == "__main__":
-  import os
-  from pprint import pprint
+            
+            try:
+                duration = float(duration_str)
+            except ValueError:
+                continue
 
-  base_dir = os.path.dirname(os.path.abspath(__file__))
-  log_path = os.path.join(base_dir, "activity.log")
+            
+            users.add(user_id)
+            action_counts[action] = action_counts.get(action, 0) + 1
+            user_total_duration[user_id] = user_total_duration.get(user_id, 0.0) + duration
 
-  result = analyze_user_activity(log_path)
-  pprint(result)
+            
+            if action == "login":
+                login_durations.append(duration)
 
+    
+    most_active_user = None
+    if user_total_duration:
+        best_user = None
+        best_total = None
+        for user_id, total in user_total_duration.items():
+            if best_total is None or total > best_total:
+                best_total = total
+                best_user = user_id
+        most_active_user = best_user
 
-# {'action_counts': {'login': 2, 'logout': 2, 'submit': 1, 'view': 2},
-#  'average_session_time': 160.0,
-#  'most_active_user': 'u002',
-#  'total_users': 2}
+    
+    if login_durations:
+        average_session_time = sum(login_durations) / len(login_durations)
+    else:
+        average_session_time = 0.0
+
+    return {
+        "total_users": len(users),
+        "action_counts": action_counts,
+        "most_active_user": most_active_user,
+        "average_session_time": average_session_time,
+    }
