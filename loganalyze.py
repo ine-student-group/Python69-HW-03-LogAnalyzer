@@ -66,3 +66,13 @@ def analyze_user_activity(log_file_path: str) -> dict:
         "most_active_user": most_active_user,
         "average_session_time": average_session_time,
     }
+
+if __name__ == "__main__":
+  import os
+  from pprint import pprint
+
+  base_dir = os.path.dirname(os.path.abspath(__file__))
+  log_path = os.path.join(base_dir, "activity.log")
+
+  result = analyze_user_activity(log_path)
+  pprint(result)
